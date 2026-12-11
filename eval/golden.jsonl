@@ -1,0 +1,16 @@
+{"query": "turn a title into a lowercase dash separated id", "expect": ["notes/utils.py::slugify"]}
+{"query": "slugify", "expect": ["notes/utils.py::slugify"]}
+{"query": "cut text to a limit and add an ellipsis", "expect": ["notes/utils.py::truncate"]}
+{"query": "split a comma separated tag string", "expect": ["notes/utils.py::parse_tags"]}
+{"query": "create a new note and clean the tags", "expect": ["notes/service.py::NoteService.create_note"]}
+{"query": "find notes whose title or body contains the query", "expect": ["notes/service.py::NoteService.search_notes"]}
+{"query": "archive a note so it leaves the default list", "expect": ["notes/service.py::NoteService.archive_note"]}
+{"query": "save a note in storage", "expect": ["notes/repository.py::InMemoryRepository.save"]}
+{"query": "delete a note by id", "expect": ["notes/repository.py::InMemoryRepository.delete"]}
+{"query": "list every note oldest first", "expect": ["notes/repository.py::InMemoryRepository.list_all"]}
+{"query": "in memory storage keyed by note id", "expect": ["notes/repository.py::InMemoryRepository"]}
+{"query": "note with title body author and tags", "expect": ["notes/models.py::Note"]}
+{"query": "short form of a note used by list endpoints", "expect": ["notes/models.py::NoteSummary"]}
+{"query": "check that a note has no body text", "expect": ["notes/models.py::Note.is_empty"]}
+{"query": "business logic use cases for notes", "expect": ["notes/service.py::NoteService", "notes/service.py::<module>"]}
+{"query": "where is the regex that replaces non alphanumeric characters", "expect": ["notes/utils.py::slugify", "notes/utils.py::<module>"]}

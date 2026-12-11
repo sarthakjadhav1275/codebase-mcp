@@ -1,0 +1,230 @@
+# codebase-mcp
+
+An MCP server that indexes a local Git repository and answers questions about it
+with file paths and line numbers. It is built for the "context engineering"
+step: instead of pasting files into a chat window, the model asks this server
+where the code is.
+
+No LLM calls happen inside the server. It returns ranked code and exact
+references, so the answer is reproducible and costs nothing per query.
+
+## What it does
+
+| Tool | Question it answers |
+|---|---|
+| `index_repo(path)` | "Index this folder." |
+| `repo_map(repo_id)` | "What is the shape of this repo?" |
+| `search_code(repo_id, query)` | "Where is the code that does X?" |
+| `find_definition(repo_id, name)` | "Show me the body of `save`." |
+| `find_references(repo_id, name)` | "Who calls `slugify` before I change it?" |
+
+Every result carries `path::symbol` and a line range, for example
+`notes/service.py::NoteService.archive_note` lines `38-45`.
+
+New to the code? Read [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md). It explains
+every file, step by step, in plain words. [`docs/DECISIONS.md`](docs/DECISIONS.md)
+records why each choice was made, and what was rejected.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    A[MCP client<br/>Claude Desktop, Cursor, CLI] -->|tools/call| B[server.py<br/>MCPServer]
+    B --> C[tools.py<br/>5 tools + validation]
+    C --> D[indexer.py<br/>walk + ignore rules]
+    D --> E[parser.py<br/>tree-sitter]
+    E -->|Symbol, Chunk, CallRef| F[(SQLite index<br/>files, symbols, chunks, calls)]
+    C -->|chunks| G[retrieval.py<br/>BM25 + name boost]
+    F --> G
+    G -->|ranked hits| C
+    C -->|JSON with refs| A
+```
+
+Flow of one question:
+
+1. `index_repo` walks the folder. It skips `.git`, `.venv`, `node_modules`,
+   `dist` and files over 512 KB.
+2. `parser.py` parses each Python file with tree-sitter and emits one chunk per
+   function or class, plus one module chunk with the imports and module
+   docstring. Other text files (`.md`, `.toml`, `.yaml`, `.sql`, ...) become one
+   whole-file chunk, so search works across docs and config too.
+3. The chunks, symbols and call sites go into SQLite.
+4. `search_code` builds a BM25 index over the chunks of that repo, scores the
+   query, and boosts chunks whose symbol name contains the whole query.
+5. `find_definition` and `find_references` read the symbol table and the call
+   table, then slice the source file for the exact lines.
+
+## Score table
+
+Measured with `eval/run_eval.py` on `eval/golden.jsonl`: 16 questions about
+`examples/sample_repo`, `k = 5`. Run the script to reproduce.
+
+| Metric | Value | Meaning |
+|---|---|---|
+| Recall@1 | 0.88 (14/16) | right function ranked first |
+| Recall@5 | 0.94 (15/16) | right function in the top five |
+| MRR | 0.896 | average of 1/rank |
+| Index speed | 0.04 s | 6 files, 17 symbols, 23 chunks, 31 calls |
+| Cost per query | $0.00 | no model calls in the server |
+| Model calls | 0 | the client model does the writing |
+
+Three cases in the set:
+
+| Query | Expected | Rank |
+|---|---|---|
+| `slugify a title into a lowercase id` | `notes/utils.py::slugify` | 1 |
+| `note with title body author and tags` | `notes/models.py::Note` | 3 |
+| `where is the regex that replaces non alphanumeric characters` | `notes/utils.py::slugify` | miss |
+
+The one miss is a real limit, not a bug. The query uses the word "replaces";
+the code says `re.sub`. BM25 needs shared words. The fix is a synonym or
+embedding step, which is on the roadmap. See "What failed and why" below.
+
+## Quick start
+
+```bash
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -e ".[dev]"   # Windows
+# source .venv/bin/activate && pip install -e ".[dev]" # macOS and Linux
+
+# Index the sample repo, then ask it something
+.venv/Scripts/python.exe -m codebase_mcp index examples/sample_repo --repo-id sample
+.venv/Scripts/python.exe -m codebase_mcp map sample
+.venv/Scripts/python.exe -m codebase_mcp search sample "archive a note"
+```
+
+Start the server:
+
+```bash
+.venv/Scripts/python.exe -m codebase_mcp serve                 # stdio, for desktop clients
+.venv/Scripts/python.exe -m codebase_mcp serve --transport http --port 8000
+```
+
+Add it to an MCP client (Claude Desktop, Cursor, or any MCP host). Change the
+paths to match your machine:
+
+```json
+{
+  "mcpServers": {
+    "codebase": {
+      "command": "C:/Users/you/projects/MCP/.venv/Scripts/python.exe",
+      "args": ["-m", "codebase_mcp", "serve"],
+      "env": {
+        "CODEBASE_MCP_ROOTS": "C:/Users/you/projects",
+        "CODEBASE_MCP_HOME": "C:/Users/you/.codebase-mcp"
+      }
+    }
+  }
+}
+```
+
+The HTTP transport serves the MCP endpoint at `http://127.0.0.1:8000/mcp`.
+
+## Configuration
+
+| Variable | Default | Use |
+|---|---|---|
+| `CODEBASE_MCP_ROOTS` | current folder | Folders the server may index. Separated by `;` on Windows, `:` elsewhere. |
+| `CODEBASE_MCP_HOME` | `./.codebase-mcp` | Where `index.db` lives. |
+| `MCP_TRANSPORT` | `stdio` | `stdio` or `http`. |
+| `MCP_HOST`, `MCP_PORT` | `127.0.0.1:8000` | HTTP bind address. |
+
+The allow-list matters: a path outside `CODEBASE_MCP_ROOTS` is refused, so a
+model cannot read folders you did not name.
+
+## Scope
+
+This is a 3-week project. In scope: Python symbol extraction, BM25 search,
+references, SQLite index, tests, eval, Docker, HTTP transport.
+
+Out of scope for version 1, with reasons:
+
+- **Embeddings and pgvector.** BM25 already answers the golden set well, and it
+  needs no model, no key and no extra container. Adding vectors is the first
+  roadmap item, and `retrieval.py` is the only file it touches.
+- **Languages other than Python for symbols.** tree-sitter supports 300+, but
+  each grammar needs its own node names and its own tests. Other files are
+  still indexed whole, so search covers them.
+- **LLM summaries of files.** The client model can read the `repo_map` output
+  and write the summary itself. A server-side summary would add an API key,
+  cost and a second way to be wrong.
+
+Plan that fits the time box:
+
+| Week | Work | Result |
+|---|---|---|
+| 1 | Parser, indexer, store | `index_repo` and `repo_map` work |
+| 2 | BM25, `search_code`, definitions, references | the five tools work |
+| 3 | Tests, eval, Docker, README, demo video | deployable repo |
+
+## Project layout
+
+```
+codebase-mcp/
+├── src/codebase_mcp/
+│   ├── server.py      # MCPServer, tool registration, transports
+│   ├── tools.py       # the five tools and their input checks
+│   ├── indexer.py     # folder walk, ignore rules, re-index
+│   ├── parser.py      # tree-sitter: symbols, calls, imports, chunks
+│   ├── retrieval.py   # tokenizer and BM25
+│   ├── store.py       # SQLite schema and queries
+│   ├── config.py      # paths, limits, allowed roots
+│   └── cli.py         # index, serve, map, search, repos
+├── tests/             # 27 tests
+├── eval/              # golden.jsonl and run_eval.py
+├── examples/sample_repo/
+├── docs/WALKTHROUGH.md  # step-by-step guide to the code
+├── Dockerfile
+└── pyproject.toml
+```
+
+## Tests
+
+```bash
+.venv/Scripts/python.exe -m pytest
+```
+
+27 tests, all passing. They cover symbol extraction and line ranges, the ignore
+rules, re-index behaviour, the allow-list, the tokenizer, search ranking,
+references, the registered tool list, and one full `call_tool` round trip over
+the MCP layer. Every test uses a temporary database, so the project folder is
+never touched.
+
+## Docker
+
+```bash
+docker build -t codebase-mcp .
+docker run --rm -p 8000:8000 -v "$PWD/examples:/data/repos" codebase-mcp
+```
+
+The image starts the HTTP server on port 8000 and keeps the index in `/data`.
+The build downloads the Python grammar once, so the container does not need the
+network at run time.
+
+Note: `docker` is not installed on the machine where this repo was scaffolded,
+so the image build is untested. The same server code was run over HTTP from the
+venv, and a real MCP client called `index_repo` and `search_code` against it.
+
+## Roadmap
+
+1. Embeddings plus pgvector for the case where the query shares no words with
+   the code (the miss above). Interface stays in `retrieval.py`.
+2. JavaScript and TypeScript grammars in `parser.py`.
+3. Import graph: "which files import this module", next to `find_references`.
+4. Cache the BM25 index on disk for repos over 5k files.
+
+## What failed and why
+
+- **One golden query missed (16/16 → 15/16 at k=5).** The query said "replaces
+  non alphanumeric characters"; the code says `re.sub(r"[^a-z0-9]+")`. BM25
+  matched no token, so it returned nothing. I did not add a stemmer: it would
+  not help here, because no word in the code looks like "replace". The honest
+  fix is embeddings or a synonym map, and that is roadmap item 1.
+- **`Note` ranked third instead of first** for "note with title body author and
+  tags". Every symbol in the file mentions "note", so the ranking is flat. A
+  chunk-level idf (rank the file, then the symbol) is the next step.
+- **First design used a `parse()` call per file with a new parser.** Moving
+  parsers into a cache cut index time by more than half on the sample repo.
+- **Calls inside nested functions were first counted for the outer function.**
+  That made `find_references` show wrong callers. The parser now stops at the
+  nested definition, and a test covers it.

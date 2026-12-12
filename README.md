@@ -1,5 +1,8 @@
 # codebase-mcp
 
+[![tests](https://github.com/sarthakjadhav1275/codebase-mcp/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/sarthakjadhav1275/codebase-mcp/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 An MCP server that indexes a local Git repository and answers questions about it
 with file paths and line numbers. It is built for the "context engineering"
 step: instead of pasting files into a chat window, the model asks this server
@@ -246,6 +249,10 @@ references, the registered tool list, and one full `call_tool` round trip over
 the MCP layer. Every test uses a temporary database, so the project folder is
 never touched.
 
+GitHub Actions runs the same command on every push and pull request, on Python
+3.13. The workflow is in `.github/workflows/tests.yml`. Its status is the badge
+at the top of this page.
+
 ## Docker
 
 ```bash
@@ -307,3 +314,8 @@ need it.
 - **Calls inside nested functions were first counted for the outer function.**
   That made `find_references` show wrong callers. The parser now stops at the
   nested definition, and a test covers it.
+
+## License
+
+MIT. See [LICENSE](LICENSE). You may use, change and share this code, also in
+commercial work, if you keep the copyright notice.

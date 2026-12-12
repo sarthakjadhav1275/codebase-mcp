@@ -266,7 +266,8 @@ git tag -a v0.1.0 -m "codebase-mcp 0.1.0"
 git push origin v0.1.0
 ```
 
-Then pull it by tag. A tag `v0.1.0` gives the image tags `0.1.0`, `0.1` and `0`:
+Then pull it by tag. A tag `v0.1.0` gives the image tags `0.1.0`, `0.1`, `0`
+and `latest`:
 
 ```bash
 docker pull ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.0
@@ -276,13 +277,12 @@ docker run --rm -p 8000:8000 -v "$PWD/examples:/data/repos" \
 
 Two things to know:
 
-- **The package starts private.** To pull without a login, open the package page
-  (your profile, then **Packages**), then **Package settings**, then change
-  **Visibility** to public. For a private pull, log in first:
+- **The package is public**, because the repository is public, so a plain
+  `docker pull` works with no login. If it ever goes private, log in first:
   `echo <PAT> | docker login ghcr.io -u sarthakjadhav1275 --password-stdin`.
   The token needs the `read:packages` scope.
 - **A re-pushed tag overwrites the image.** Tag a new version; do not move an
-  old tag.
+  old tag. `latest` follows the newest tag.
 
 ### Build it yourself
 

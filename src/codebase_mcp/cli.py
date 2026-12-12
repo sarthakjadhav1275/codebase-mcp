@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 
 from codebase_mcp import store, tools
 
@@ -20,9 +21,11 @@ def main(argv: list[str] | None = None) -> int:
     index_cmd.add_argument("--repo-id", default=None)
 
     serve_cmd = sub.add_parser("serve", help="start the MCP server")
-    serve_cmd.add_argument("--transport", choices=["stdio", "http"], default="stdio")
-    serve_cmd.add_argument("--host", default="127.0.0.1")
-    serve_cmd.add_argument("--port", type=int, default=8000)
+    # No defaults here: an unset flag falls back to MCP_TRANSPORT, MCP_HOST and
+    # MCP_PORT, which is how the Docker image binds 0.0.0.0 inside the container.
+    serve_cmd.add_argument("--transport", choices=["stdio", "http"], default=None)
+    serve_cmd.add_argument("--host", default=None)
+    serve_cmd.add_argument("--port", type=int, default=None)
 
     map_cmd = sub.add_parser("map", help="print the repo map")
     map_cmd.add_argument("repo_id")
@@ -39,12 +42,15 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(tools.index_repo(args.path, args.repo_id), indent=2))
         return 0
     if args.command == "serve":
-        from codebase_mcp.server import mcp
+        from codebase_mcp.server import main as serve
 
-        if args.transport == "http":
-            mcp.run(transport="streamable-http", host=args.host, port=args.port)
-        else:
-            mcp.run(transport="stdio")
+        if args.transport:
+            os.environ["MCP_TRANSPORT"] = args.transport
+        if args.host:
+            os.environ["MCP_HOST"] = args.host
+        if args.port:
+            os.environ["MCP_PORT"] = str(args.port)
+        serve()
         return 0
     if args.command == "map":
         print(tools.repo_map(args.repo_id)["markdown"])

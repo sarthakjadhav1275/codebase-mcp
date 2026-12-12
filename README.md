@@ -257,9 +257,23 @@ The image starts the HTTP server on port 8000 and keeps the index in `/data`.
 The build downloads the Python grammar once, so the container does not need the
 network at run time.
 
-Note: `docker` is not installed on the machine where this repo was scaffolded,
-so the image build is untested. The same server code was run over HTTP from the
-venv, and a real MCP client called `index_repo` and `search_code` against it.
+Inside the image, `CODEBASE_MCP_ROOTS=/data/repos`. That is the fence: a mount
+at `/data/repos` is readable, anything else is refused. Mount your repos there.
+
+Tested on Docker 29.10.1, Windows with WSL2. The image builds, the container
+answers on `http://127.0.0.1:8000/mcp`, and a real MCP client did this:
+
+```
+server: codebase-intelligence 0.1.0
+tools: index_repo, repo_map, search_code, find_definition, find_references
+index_repo: sample_repo-fcc057 6 files 17 symbols in 3.25 s
+  1. notes/service.py::NoteService.archive_note lines 38-45 score 7.867
+outside the fence -> Path is outside the allowed roots. Allowed: /data/repos.
+```
+
+Git Bash on Windows rewrites arguments that start with `/`. If your mount lands
+in the wrong place, run `export MSYS_NO_PATHCONV=1` first. PowerShell does not
+need it.
 
 ## Roadmap
 
@@ -281,6 +295,15 @@ venv, and a real MCP client called `index_repo` and `search_code` against it.
   chunk-level idf (rank the file, then the symbol) is the next step.
 - **First design used a `parse()` call per file with a new parser.** Moving
   parsers into a cache cut index time by more than half on the sample repo.
+- **The container listened on loopback only.** `codebase-mcp serve` had
+  `--host 127.0.0.1` as its argparse default, so the Dockerfile's
+  `MCP_HOST=0.0.0.0` was ignored and the host got "Server disconnected without
+  sending a response". The flags now have no default: an unset flag falls
+  through to `server.main()`, which reads `MCP_TRANSPORT`, `MCP_HOST` and
+  `MCP_PORT`. Rebuild and it binds `0.0.0.0`.
+- **The mounted folder was outside the fence.** `CODEBASE_MCP_ROOTS` defaulted
+  to the working folder (`/app`), so `index_repo("/data/repos/...")` was
+  refused. The image now sets `CODEBASE_MCP_ROOTS=/data/repos`.
 - **Calls inside nested functions were first counted for the outer function.**
   That made `find_references` show wrong callers. The parser now stops at the
   nested definition, and a test covers it.

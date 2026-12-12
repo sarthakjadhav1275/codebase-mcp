@@ -165,6 +165,44 @@ That script starts the server the same way, over stdin and stdout. It prints the
 config is wrong, not the server. The usual causes are a wrong `command` path, a
 missing `PYTHONPATH`, or a repo path outside `CODEBASE_MCP_ROOTS`.
 
+## Step 10 — Run it in a container (`Dockerfile`)
+
+A container is a copy of your app plus its Python, in one image. It runs the
+same on any machine that has Docker. That is why the README can say "run these
+two commands" and mean it.
+
+Read the Dockerfile from top to bottom:
+
+1. `FROM python:3.13-slim` — start from a small Linux with Python in it.
+2. `ENV ...` — set the transport to `http`, the host to `0.0.0.0`, the port to
+   8000, the index folder to `/data`, and the fence to `/data/repos`.
+   `0.0.0.0` means "listen on every interface". Inside a container, `127.0.0.1`
+   is only the container itself, so a client outside it cannot connect.
+3. `COPY pyproject.toml README.md` then `COPY src` — only what the install needs.
+4. `RUN pip install .` — install the package. Then one line calls the grammar
+   once, so the image is ready without the network at run time.
+5. `useradd ... && USER app` — do not run as root. A server that reads files
+   should not be able to write everywhere.
+6. `EXPOSE 8000`, `VOLUME ["/data"]` — the port and the index folder.
+7. `ENTRYPOINT ["codebase-mcp"]` — the command. `CMD ["serve", ...]` — the args.
+
+Two traps cost real time here, and both are in the README:
+
+- **Flags beat env.** `serve` had `--host 127.0.0.1` as a default, so it
+  overrode `MCP_HOST=0.0.0.0` and the container was unreachable. Now the flags
+  have no default, and `server.main()` reads the env.
+- **The fence said no.** `/data/repos` was outside the default allowed root
+  `/app`. The image now sets `CODEBASE_MCP_ROOTS=/data/repos`.
+
+```bash
+docker build -t codebase-mcp .
+docker run -d --name cb-mcp -p 8000:8000 -v "$PWD/examples:/data/repos:ro" codebase-mcp
+docker logs cb-mcp        # expect: Uvicorn running on http://0.0.0.0:8000
+```
+
+Then connect a client to `http://127.0.0.1:8000/mcp`, the same as the HTTP test
+in step 8. Use `docker rm -f cb-mcp` to stop it.
+
 ## What was cut, and why
 
 - **Symbols for Python only.** The grammar for a tree is per language. Python first keeps the scope small. Other text files are still indexed whole, so search covers them.

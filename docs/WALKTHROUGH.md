@@ -127,6 +127,44 @@ Two habits from good API design:
 
 The eval file is the strongest part of this project. A demo shows that it works. A score table shows how well.
 
+## Step 9 — Plug it into a real client (`stdio`)
+
+So far the server was tested two ways: tests call the functions, and one client
+spoke to it over HTTP. A user does not do that. A user opens Cursor or Claude
+Desktop and points it at a JSON file. Here is that path.
+
+**What stdio means.** The client starts your program as a child process. The
+client writes a request to the program's input, and reads the answer from its
+output. No port, no URL, no network. When you close the client, the process
+ends.
+
+**The file.** Cursor reads `C:\Users\<you>\.cursor\mcp.json`. Claude Desktop
+reads `claude_desktop_config.json` in its own folder. The keys are the same:
+`command`, `args`, `env`. The block is in the README.
+
+**Why each field is there:**
+
+| Field | Why |
+| --- | --- |
+| `command` | The exact Python that has the package. Use the venv one. |
+| `args` | `-m codebase_mcp serve`. No flag means stdio. |
+| `cwd` | The client starts the process here. |
+| `PYTHONPATH` | Lets `-m codebase_mcp` find `src/`. Not needed after `pip install -e .`. |
+| `CODEBASE_MCP_ROOTS` | The fence. Folders outside it are refused. |
+| `CODEBASE_MCP_HOME` | Where `index.db` goes. Keep it out of the repo. |
+
+**The trap.** A desktop app does not show a terminal. If the server crashes, you
+see "failed" and nothing else. So test the same handshake from a shell first:
+
+```bash
+.venv/Scripts/python.exe eval/stdio_check.py
+```
+
+That script starts the server the same way, over stdin and stdout. It prints the
+5 tools, then the result of `index_repo` and `search_code`. If it passes, the
+config is wrong, not the server. The usual causes are a wrong `command` path, a
+missing `PYTHONPATH`, or a repo path outside `CODEBASE_MCP_ROOTS`.
+
 ## What was cut, and why
 
 - **Symbols for Python only.** The grammar for a tree is per language. Python first keeps the scope small. Other text files are still indexed whole, so search covers them.
@@ -142,6 +180,24 @@ codebase-mcp index examples/sample_repo           # step 3 to 5, by hand
 codebase-mcp map sample_repo-<hash>               # step 7, repo_map
 codebase-mcp search sample_repo-<hash> "archive a note"
 codebase-mcp serve --transport http --port 8765   # step 1, HTTP
+./.venv/Scripts/python.exe eval/stdio_check.py    # step 9, the desktop-client path
+```
+
+Step 9 output on this machine:
+
+```
+connected to: codebase-intelligence 0.1.0
+instructions: set
+  tool: index_repo
+  tool: repo_map
+  tool: search_code
+  tool: find_definition
+  tool: find_references
+index_repo -> sample_repo-3a4a57 6 files 17 symbols in 0.02 s
+search_code -> 3 hits
+  1. notes/service.py::NoteService.archive_note lines 38-45 score 7.867
+  2. notes/service.py::NoteService lines 8-45 score 2.192
+  3. notes/service.py::NoteService.create_note lines 14-23 score 0.946
 ```
 
 On Linux or macOS, replace `./.venv/Scripts/python.exe` with `./.venv/bin/python`.

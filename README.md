@@ -120,6 +120,54 @@ paths to match your machine:
 
 The HTTP transport serves the MCP endpoint at `http://127.0.0.1:8000/mcp`.
 
+### Cursor setup (tested)
+
+This is the path that was tested on Windows, with Cursor installed.
+
+1. Open (or create) `C:\Users\<you>\.cursor\mcp.json`. This file is the global
+   MCP config for Cursor. A project can also use `.cursor/mcp.json`.
+2. Add the block below. Change the three paths to your machine.
+3. Save the file. In Cursor, open **Settings > MCP** and check that `codebase`
+   shows as enabled with 5 tools.
+4. In a chat, ask: "Index `examples/sample_repo`, then find where a note is
+   archived."
+
+```json
+{
+  "mcpServers": {
+    "codebase": {
+      "command": "C:/Users/you/projects/MCP/.venv/Scripts/python.exe",
+      "args": ["-m", "codebase_mcp", "serve"],
+      "cwd": "C:/Users/you/projects/MCP",
+      "env": {
+        "PYTHONPATH": "C:/Users/you/projects/MCP/src",
+        "CODEBASE_MCP_ROOTS": "C:/Users/you/projects",
+        "CODEBASE_MCP_HOME": "C:/Users/you/.codebase-mcp"
+      }
+    }
+  }
+}
+```
+
+Three fields do the real work:
+
+- `command` plus `args` start the server as a child process. `serve` with no
+  flag means stdio.
+- `cwd` and `PYTHONPATH` point at this project, so `-m codebase_mcp` resolves.
+  If you ran `pip install -e .` into that venv, you can drop `PYTHONPATH`.
+- `env` sets the folder fence (`CODEBASE_MCP_ROOTS`) and where the index lives
+  (`CODEBASE_MCP_HOME`). Keep the index outside the repo you index.
+
+The same handshake can be checked without a client:
+
+```bash
+.venv/Scripts/python.exe eval/stdio_check.py
+```
+
+It starts the server over stdin and stdout, lists the 5 tools, indexes
+`examples/sample_repo`, and prints the top search hits. Use it when the client
+shows the server as failed, because it prints the real error.
+
 ## Configuration
 
 | Variable | Default | Use |

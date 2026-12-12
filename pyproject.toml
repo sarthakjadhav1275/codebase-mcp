@@ -12,6 +12,8 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+# pillow is only for scripts/make_demo_gif.py, which also needs ffmpeg on PATH.
+gif = ["pillow>=10"]
 
 [project.scripts]
 codebase-mcp = "codebase_mcp.cli:main"

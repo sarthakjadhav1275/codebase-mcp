@@ -8,6 +8,12 @@ where the code is.
 No LLM calls happen inside the server. It returns ranked code and exact
 references, so the answer is reproducible and costs nothing per query.
 
+![Demo: index a repo, print the score table, connect a client](docs/demo.gif)
+
+Three real runs, recorded by `scripts/make_demo_gif.py`: index the sample repo,
+print the eval score table, then list the tools over stdio as a desktop client
+would. Long lines are cut to fit the frame.
+
 ## What it does
 
 | Tool | Question it answers |
@@ -222,6 +228,8 @@ codebase-mcp/
 ├── eval/              # golden.jsonl and run_eval.py
 ├── examples/sample_repo/
 ├── docs/WALKTHROUGH.md  # step-by-step guide to the code
+├── docs/demo.gif        # the demo above, built by scripts/make_demo_gif.py
+├── scripts/           # make_demo_gif.py needs pillow and ffmpeg
 ├── Dockerfile
 └── pyproject.toml
 ```

@@ -14,9 +14,12 @@ jobs:
   publish:
     name: build and push ghcr.io image
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+
+      # QEMU lets the AMD64 runner build the ARM64 image too.
+      - uses: docker/setup-qemu-action@v4
 
       - uses: docker/setup-buildx-action@v4
 
@@ -42,6 +45,8 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          # One manifest list holds both builds, so a pull picks the right one.
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

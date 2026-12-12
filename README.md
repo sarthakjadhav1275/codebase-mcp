@@ -266,14 +266,18 @@ git tag -a v0.1.0 -m "codebase-mcp 0.1.0"
 git push origin v0.1.0
 ```
 
-Then pull it by tag. A tag `v0.1.0` gives the image tags `0.1.0`, `0.1`, `0`
+Then pull it by tag. A tag `v0.1.1` gives the image tags `0.1.1`, `0.1`, `0`
 and `latest`:
 
 ```bash
-docker pull ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.0
+docker pull ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.1
 docker run --rm -p 8000:8000 -v "$PWD/examples:/data/repos" \
-  ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.0
+  ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.1
 ```
+
+One image serves two chips: `linux/amd64` for Intel and AMD machines, and
+`linux/arm64` for Apple Silicon and ARM servers. Docker picks the right one for
+your machine. To force one, add `--platform linux/arm64`.
 
 Two things to know:
 
@@ -283,6 +287,8 @@ Two things to know:
   The token needs the `read:packages` scope.
 - **A re-pushed tag overwrites the image.** Tag a new version; do not move an
   old tag. `latest` follows the newest tag.
+- **The ARM64 build runs under emulation** on GitHub's AMD64 runners, so a
+  release takes a few minutes longer than an AMD64-only build.
 
 ### Build it yourself
 

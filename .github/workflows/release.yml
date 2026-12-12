@@ -1,13 +1,13 @@
 name: release image
 
 # Build the Docker image when you push a version tag such as v1.2.3,
-# then push it to GitHub Container Registry (GHCR).
+# push it to GitHub Container Registry (GHCR), then open a GitHub Release.
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write # needed to create the Release
   packages: write
 
 jobs:
@@ -52,3 +52,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Last step, so a version only gets a Release if the image arrived.
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          version="${TAG#v}"
+          printf -v notes 'Container image: `%s:%s`\n\n```bash\ndocker pull %s:%s\n```\n\nThe image serves linux/amd64 and linux/arm64.\n' \
+            "$IMAGE" "$version" "$IMAGE" "$version"
+          gh release create "$TAG" \
+            --verify-tag \
+            --title "codebase-mcp $version" \
+            --generate-notes \
+            --notes "$notes"

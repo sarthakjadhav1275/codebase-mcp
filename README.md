@@ -289,6 +289,9 @@ Two things to know:
   old tag. `latest` follows the newest tag.
 - **The ARM64 build runs under emulation** on GitHub's AMD64 runners, so a
   release takes a few minutes longer than an AMD64-only build.
+- **Each tag also opens a Release.** The workflow writes the notes, adds the
+  pull command and lists the commits since the last tag. See the
+  [Releases](https://github.com/sarthakjadhav1275/codebase-mcp/releases) page.
 
 ### Build it yourself
 

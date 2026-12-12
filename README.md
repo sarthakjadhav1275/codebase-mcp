@@ -233,6 +233,7 @@ codebase-mcp/
 ├── docs/WALKTHROUGH.md  # step-by-step guide to the code
 ├── docs/demo.gif        # the demo above, built by scripts/make_demo_gif.py
 ├── scripts/           # make_demo_gif.py needs pillow and ffmpeg
+├── .github/workflows/ # tests.yml on every push, release.yml on a v* tag
 ├── Dockerfile
 └── pyproject.toml
 ```
@@ -254,6 +255,36 @@ GitHub Actions runs the same command on every push and pull request, on Python
 at the top of this page.
 
 ## Docker
+
+### Prebuilt image from GitHub
+
+Push a tag that starts with `v` and GitHub Actions builds the image and pushes
+it to GitHub Container Registry (GHCR), the registry that comes with GitHub:
+
+```bash
+git tag -a v0.1.0 -m "codebase-mcp 0.1.0"
+git push origin v0.1.0
+```
+
+Then pull it by tag. A tag `v0.1.0` gives the image tags `0.1.0`, `0.1` and `0`:
+
+```bash
+docker pull ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.0
+docker run --rm -p 8000:8000 -v "$PWD/examples:/data/repos" \
+  ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.0
+```
+
+Two things to know:
+
+- **The package starts private.** To pull without a login, open the package page
+  (your profile, then **Packages**), then **Package settings**, then change
+  **Visibility** to public. For a private pull, log in first:
+  `echo <PAT> | docker login ghcr.io -u sarthakjadhav1275 --password-stdin`.
+  The token needs the `read:packages` scope.
+- **A re-pushed tag overwrites the image.** Tag a new version; do not move an
+  old tag.
+
+### Build it yourself
 
 ```bash
 docker build -t codebase-mcp .

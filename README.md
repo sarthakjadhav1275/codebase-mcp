@@ -275,6 +275,9 @@ docker run --rm -p 8000:8000 -v "$PWD/examples:/data/repos" \
   ghcr.io/sarthakjadhav1275/codebase-mcp:0.1.1
 ```
 
+The package page is [GHCR: codebase-mcp](https://github.com/sarthakjadhav1275/codebase-mcp/pkgs/container/codebase-mcp).
+It lists every tag and both chips.
+
 One image serves two chips: `linux/amd64` for Intel and AMD machines, and
 `linux/arm64` for Apple Silicon and ARM servers. Docker picks the right one for
 your machine. To force one, add `--platform linux/arm64`.
